@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>石灰岩洞穴形成模擬｜溶蝕、鐘乳石與石筍生長</title>
+<style>
+:root{--bg:#14110d;--panel:#211b14;--panel2:#2c241a;--ink:#f3ecdf;--muted:#c2b299;--accent:#e8b34b;--blue:#5ec8d8;--green:#7fd68a;--red:#ff8a70;--line:#4a3d2b}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{padding:20px 16px 8px;max-width:1180px;margin:auto}
+h1{margin:0 0 6px;font-size:clamp(1.5rem,5vw,2.4rem)}
+.sub{color:var(--muted);max-width:64em;margin:0}
+main{max-width:1180px;margin:auto;padding:12px 16px 24px;display:grid;gap:14px}
+@media(min-width:920px){main{grid-template-columns:340px 1fr}.wide{grid-column:1/-1}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 10px;font-size:1.05rem;color:var(--accent)}
+label.ctl{display:block;margin:12px 0 2px;font-size:.92rem}
+label.ctl b{float:right;color:var(--blue);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.hint{color:var(--muted);font-size:.82rem;margin:2px 0 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:9px 14px;font-size:.92rem;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#2a1c02;font-weight:700;border-color:var(--accent)}
+canvas{display:block;width:100%;height:auto;background:#0d0a07;border-radius:10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.stat .k{color:var(--muted);font-size:.78rem}
+.stat .v{font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .u{color:var(--muted);font-size:.78rem;font-weight:400}
+#verdict{font-size:1.02rem;font-weight:700;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+#verdict.bad{border-color:var(--red);color:#ffd9cf}
+#verdict.warn{border-color:var(--accent);color:#ffe9bd}
+#verdict.good{border-color:var(--green);color:#dcf7df}
+details summary{cursor:pointer;color:var(--accent);font-weight:700}
+code{background:#0d0a07;padding:1px 5px;border-radius:5px}
+footer{max-width:1180px;margin:auto;padding:0 16px 30px;color:var(--muted);font-size:.85rem}
+.legend{display:flex;flex-wrap:wrap;gap:12px;color:var(--muted);font-size:.83rem;margin-top:8px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.eq{font-size:1.02rem;text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}
+</style>
+</head>
+<body>
+<header>
+<h1>🕳️ 石灰岩洞穴形成模擬</h1>
+<p class="sub">雨水吸收土壤中的二氧化碳變成弱酸，溶蝕石灰岩、擴大裂隙成洞；滴水進入洞穴後釋放 CO₂，溶出的碳酸鈣再沉澱成鐘乳石與石筍——一根 1 公尺長的鐘乳石，往往需要數千年。調整 CO₂、滴水與時間，看洞穴如何以地質速度生長。</p>
+<div class="eq">CaCO<sub>3</sub> ＋ CO<sub>2</sub> ＋ H<sub>2</sub>O &nbsp;⇌&nbsp; Ca<sup>2+</sup> ＋ 2HCO<sub>3</sub><sup>−</sup><br>
+<span style="color:var(--muted);font-size:.85rem">向右：土壤中溶蝕石灰岩　·　向左：洞穴中釋放 CO₂、沉澱方解石</span></div>
+</header>
+<main>
+<section class="card" aria-label="控制面板">
+<h2>環境參數</h2>
+<label class="ctl" for="soilCO2">土壤 CO₂ 濃度 <b><span id="soilCO2Val"></span> ppm</b></label>
+<input id="soilCO2" type="range" min="400" max="50000" step="100" value="20000">
+<p class="hint">大氣約 420 ppm；土壤因植物根系與微生物呼吸可達數萬 ppm，是溶蝕的引擎。</p>
+<label class="ctl" for="caveCO2">洞穴空氣 CO₂ <b><span id="caveCO2Val"></span> ppm</b></label>
+<input id="caveCO2" type="range" min="400" max="20000" step="50" value="900">
+<p class="hint">洞穴 CO₂ 越低，滴水越容易釋氣沉澱；若高於土壤 CO₂，鐘乳石反而被腐蝕。</p>
+<label class="ctl" for="drip">滴水速率 <b><span id="dripVal"></span> 滴/分鐘</b></label>
+<input id="drip" type="range" min="0" max="60" step="0.5" value="6">
+<label class="ctl" for="temp">溫度 <b><span id="tempVal"></span> °C</b></label>
+<input id="temp" type="range" min="2" max="28" step="0.5" value="15">
+<p class="hint">冷水能溶解更多 CO₂，溶蝕與沉澱潛力較高。</p>
+<label class="ctl" for="eff">沉澱效率 <b><span id="effVal"></span> %</b></label>
+<input id="eff" type="range" min="1" max="40" step="1" value="8">
+<p class="hint">可沉澱碳酸鈣中，真正留在鐘乳石／石筍上的比例（其餘隨水流走）。</p>
+<label class="ctl" for="flow">地下溪流流量 <b><span id="flowVal"></span> L/s</b></label>
+<input id="flow" type="range" min="0" max="30" step="0.5" value="5">
+<p class="hint">溪流帶走溶蝕產物，決定通道擴大的速度。</p>
+<label class="ctl" for="ceiling">洞穴高度（天花板至地面） <b><span id="ceilingVal"></span> m</b></label>
+<input id="ceiling" type="range" min="2" max="10" step="0.5" value="4">
+<h2 style="margin-top:16px">時間</h2>
+<label class="ctl" for="yearsLog">經過時間 <b><span id="yearsVal"></span></b></label>
+<input id="yearsLog" type="range" min="0" max="5.3" step="0.01" value="4">
+<p class="hint">對數刻度：0 年至約 20 萬年。</p>
+<div class="btnrow">
+<button id="playBtn" class="primary" type="button">▶ 播放時間</button>
+<button id="resetBtn" type="button">↺ 回到 0 年</button>
+</div>
+<h2 style="margin-top:16px">情境預設</h2>
+<div class="btnrow">
+<button type="button" data-preset="tropical">熱帶多雨・高土壤 CO₂</button>
+<button type="button" data-preset="temperate">溫帶典型洞穴</button>
+<button type="button" data-preset="arid">乾旱・滴水稀少</button>
+<button type="button" data-preset="tourist">觀光洞穴・CO₂ 偏高</button>
+<button type="button" data-preset="cold">寒冷地區</button>
+</div>
+<p class="hint">預設為教學情境，不對應任何特定洞穴。</p>
+</section>
+
+<section class="card" aria-label="模擬畫面">
+<h2>洞穴剖面 <span id="clock" style="color:var(--muted);font-weight:400"></span></h2>
+<canvas id="scene" width="760" height="520" aria-label="洞穴剖面動畫"></canvas>
+<div class="legend">
+<span><span class="sw" style="background:#5a4a36"></span>石灰岩</span>
+<span><span class="sw" style="background:#e6d3a3"></span>鐘乳石／石筍（方解石）</span>
+<span><span class="sw" style="background:#5ec8d8"></span>滴水與地下溪流</span>
+<span><span class="sw" style="background:#7a9a52"></span>地表土壤與植被</span>
+</div>
+<p id="verdict" role="status"></p>
+<div class="stats" id="stats"></div>
+</section>
+
+<section class="card wide" aria-label="生長曲線">
+<h2>生長曲線：鐘乳石長度、石筍高度與通道直徑（對數時間）</h2>
+<canvas id="chart" width="1100" height="340" aria-label="生長曲線圖"></canvas>
+</section>
+
+<section class="card wide">
+<details>
+<summary>模型說明（簡化假設與公式）</summary>
+<ul>
+<li><b>溶解平衡</b>：由反應 CaCO<sub>3</sub> + CO<sub>2</sub> + H<sub>2</sub>O ⇌ Ca<sup>2+</sup> + 2HCO<sub>3</sub><sup>−</sup> 的質量作用定律，平衡溶解鈣濃度正比於 CO₂ 分壓的立方根：<code>[Ca]eq ∝ pCO₂^(1/3)</code>。本模型校準為 400 ppm、15 °C 時約 55 mg/L（以 CaCO<sub>3</sub> 計），溫度以指數因子修正（冷水溶 CO₂ 較多）。</li>
+<li><b>沉澱</b>：滴水在土壤中接近土壤 CO₂ 的平衡濃度，進入洞穴後向洞穴 CO₂ 的平衡濃度釋氣；可沉澱量 = 兩者之差（mg/L），飽和指數 SI = log<sub>10</sub>(滴水濃度 / 洞穴平衡濃度)。每滴水體積取 0.1 mL；年沉澱質量 = 可沉澱量 × 年滴水量 × 沉澱效率，再以方解石密度 2.71 g/cm³ 換算體積，45% 分配給鐘乳石、55% 給石筍。</li>
+<li><b>生長幾何</b>：鐘乳石半徑隨長度增加（r = 0.25 + 0.06L cm，初期為「蘇打吸管」），石筍較粗（r = 1.5 + 0.18H cm）；長度生長率 = 體積速率 / 截面積，因此越粗長得越慢——這正是老鐘乳石生長趨緩的原因。兩者相接後形成石柱，之後僅增粗（本模型以標示為主）。</li>
+<li><b>通道擴大</b>：地下溪流以未飽和水溶蝕洞壁，洞壁後退速率取經驗式（正比於未飽和程度、隨流量飽和），量級為每年百分之幾毫米；通道自 1 cm 寬裂隙起算，半徑隨時間線性增加（上限受洞穴高度截斷顯示）。</li>
+<li><b>未涵蓋</b>：白雲岩與雜質、裂隙網絡與水文路徑、洪水事件、微生物作用、洞穴通風的季節變化、沉澱動力學（薄膜厚度、晶體生長速率）等。真實鐘乳石生長率多在每年 0.01–1 mm 之間且時停時長；本頁為教學用簡化模型，<b>不是</b>地質定年或洞穴保育評估工具。</li>
+</ul>
+</details>
+</section>
+</main>
+<footer>
+<p>免責聲明：本網站為非營利教育用途的簡化模擬，化學與生長參數經大幅簡化，結果僅供理解洞穴形成原理，不得作為地質調查、定年或工程評估依據。進入真實洞穴請遵守保育規定，勿觸摸鐘乳石——皮膚油脂會阻礙其生長。</p>
+</footer>
+<script>
+(function(){
+'use strict';
+var CALCITE_DENSITY=2.71;   // g/cm3
+var DROP_ML=0.1;            // mL per drip
+var MIN_PER_YEAR=525600;
+var MAX_YEARS=200000;
+
+var params={soilCO2:20000,caveCO2:900,drip:6,temp:15,eff:8,flow:5,ceiling:4};
+var state={years:10000,playing:false,phase:0};
+var PRESETS={
+ tropical:{soilCO2:40000,caveCO2:700,drip:20,temp:24,eff:10,flow:12,ceiling:6},
+ temperate:{soilCO2:20000,caveCO2:900,drip:6,temp:15,eff:8,flow:5,ceiling:4},
+ arid:{soilCO2:6000,caveCO2:600,drip:0.5,temp:20,eff:8,flow:0.5,ceiling:4},
+ tourist:{soilCO2:20000,caveCO2:3500,drip:6,temp:17,eff:8,flow:5,ceiling:4},
+ cold:{soilCO2:8000,caveCO2:500,drip:3,temp:5,eff:8,flow:3,ceiling:5}
+};
+function clamp(x,a,b){return Math.min(b,Math.max(a,x));}
+
+// Equilibrium dissolved Ca (mg/L as CaCO3): cube-root pCO2 law, temp correction.
+function tempFactor(t){return Math.exp(-0.02*(t-15));}
+function equilibriumCa(co2ppm,temp){return 55*Math.pow(Math.max(co2ppm,1)/400,1/3)*tempFactor(temp);}
+function dripCa(p){return equilibriumCa(p.soilCO2,p.temp);}   // water equilibrated in soil
+function caveEqCa(p){return equilibriumCa(p.caveCO2,p.temp);}
+function precipitableMgL(p){return dripCa(p)-caveEqCa(p);}   // >0 precipitates, <0 corrodes
+function saturationIndex(p){return Math.log10(dripCa(p)/caveEqCa(p));}
+function annualDripLitres(p){return p.drip*DROP_ML*MIN_PER_YEAR/1000;}
+// Deposited calcite volume rate, cm3/yr (signed: negative = corrosion).
+function depositedCm3PerYear(p){
+  var mgPerYear=precipitableMgL(p)*annualDripLitres(p)*(p.eff/100);
+  return (mgPerYear/1000)/CALCITE_DENSITY;
+}
+function stalactiteRadiusCm(lenCm){return 0.25+0.06*lenCm;}
+function stalagmiteRadiusCm(hCm){return 1.5+0.18*hCm;}
+// Instantaneous length growth rates, mm/yr, at given current sizes.
+function growthRates(p,lenCm,hCm){
+  var v=depositedCm3PerYear(p);
+  var dL=v*0.45/(Math.PI*Math.pow(stalactiteRadiusCm(lenCm||0),2)); // cm/yr
+  var dH=v*0.55/(Math.PI*Math.pow(stalagmiteRadiusCm(hCm||0),2));
+  return {stalactiteMmYr:dL*10,stalagmiteMmYr:dH*10,volumeCm3Yr:v};
+}
+// Cave wall retreat from stream dissolution, mm/yr.
+function wallRetreatMmYr(p){
+  var undersat=0.6*dripCa(p); // inflow assumed at 40% of soil equilibrium
+  var flowFactor=p.flow/(p.flow+2);
+  return 0.0008*undersat*flowFactor;
+}
+function passageRadiusM(p,years){
+  return 0.005+wallRetreatMmYr(p)*years/1000;
+}
+// Integrate stalactite/stalagmite growth over `years` (pure function).
+function simulate(p,years){
+  years=clamp(years,0,MAX_YEARS);
+  var v=depositedCm3PerYear(p);
+  var len=1,h=0.5; // cm, soda-straw start
+  var columnYear=null;
+  var ceilCm=p.ceiling*100;
+  if(years>0&&v!==0){
+    var steps=Math.max(50,Math.min(4000,Math.ceil(years/25)));
+    var dt=years/steps;
+    for(var i=0;i<steps;i++){
+      var dL=v*0.45/(Math.PI*Math.pow(stalactiteRadiusCm(len),2))*dt;
+      var dH=v*0.55/(Math.PI*Math.pow(stalagmiteRadiusCm(h),2))*dt;
+      if(columnYear===null){
+        len=Math.max(0,len+dL);h=Math.max(0,h+dH);
+        if(len+h>=ceilCm){columnYear=(i+1)*dt;
+          var excess=(len+h)-ceilCm;len-=excess/2;h-=excess/2;}
+      }
+      // after column forms, length fixed (thickening only, not tracked)
+    }
+  }
+  var massKg=Math.max(0,v)*years*CALCITE_DENSITY/1000;
+  return {
+    years:years,
+    stalactiteCm:len,stalagmiteCm:h,
+    stalactiteRadiusCm:stalactiteRadiusCm(len),
+    stalagmiteRadiusCm:stalagmiteRadiusCm(h),
+    column:columnYear!==null,columnYear:columnYear,
+    passageRadiusM:passageRadiusM(p,years),
+    passageDiameterM:2*passageRadiusM(p,years),
+    depositedMassKg:massKg,
+    rates:growthRates(p,len,h)
+  };
+}
+// Years needed for stalactite to reach targetCm (bisection on simulate), null if unreachable.
+function yearsForStalactite(p,targetCm){
+  if(depositedCm3PerYear(p)<=0)return null;
+  if(simulate(p,MAX_YEARS).stalactiteCm<targetCm)return null;
+  var lo=0,hi=MAX_YEARS;
+  for(var i=0;i<40;i++){var mid=(lo+hi)/2;
+    if(simulate(p,mid).stalactiteCm<targetCm)lo=mid;else hi=mid;}
+  return hi;
+}
+function verdict(p,sim){
+  var si=saturationIndex(p);
+  if(precipitableMgL(p)<0)return {level:'bad',text:'洞穴 CO₂ 高於土壤 CO₂（SI = '+si.toFixed(2)+'）：滴水未飽和，鐘乳石被腐蝕溶解而非生長——這正是觀光洞穴需控制人流 CO₂ 的原因。'};
+  if(p.drip<=0)return {level:'warn',text:'沒有滴水：沉澱停止，鐘乳石進入休眠（通道仍可被溪流緩慢擴大）。'};
+  if(sim.column)return {level:'good',text:'鐘乳石與石筍已相接成石柱（約 '+Math.round(sim.columnYear).toLocaleString()+' 年時形成），之後主要增粗。'};
+  if(si<0.15)return {level:'warn',text:'飽和指數 SI = '+si.toFixed(2)+'，沉澱驅動力弱，生長非常緩慢。'};
+  return {level:'good',text:'滴水過飽和（SI = '+si.toFixed(2)+'），方解石持續沉澱，鐘乳石與石筍緩慢生長中。'};
+}
+
+// ---- UI ----
+var $=function(id){return document.getElementById(id);};
+var FIELDS=[['soilCO2',0],['caveCO2',0],['drip',1],['temp',1],['eff',0],['flow',1],['ceiling',1]];
+function fmtYears(y){
+  if(y<1)return '0 年';
+  if(y<1000)return Math.round(y)+' 年';
+  return (y/10000).toFixed(y<100000?1:0)+' 萬年（'+Math.round(y).toLocaleString()+' 年）';
+}
+function syncLabels(){
+  FIELDS.forEach(function(f){$(f[0]+'Val').textContent=Number(params[f[0]]).toLocaleString(undefined,{minimumFractionDigits:f[1],maximumFractionDigits:f[1]});});
+  $('yearsVal').textContent=fmtYears(state.years);
+}
+function syncInputs(){
+  FIELDS.forEach(function(f){$(f[0]).value=params[f[0]];});
+  $('yearsLog').value=state.years>0?Math.log10(state.years):0;
+  syncLabels();
+}
+function setParams(patch){
+  Object.keys(patch).forEach(function(k){if(k in params)params[k]=patch[k];});
+  syncInputs();render();
+}
+function setYears(y){state.years=clamp(y,0,MAX_YEARS);syncInputs();render();}
+function fmt(x,d){return isFinite(x)?x.toFixed(d):'—';}
+function renderStats(sim){
+  var r=sim.rates;
+  var yrs1m=yearsForStalactite(params,100);
+  var items=[
+    ['土壤平衡溶解鈣',fmt(dripCa(params),0),'mg/L'],
+    ['洞穴平衡溶解鈣',fmt(caveEqCa(params),0),'mg/L'],
+    ['可沉澱量',fmt(precipitableMgL(params),0),'mg/L'],
+    ['飽和指數 SI',fmt(saturationIndex(params),2),''],
+    ['年滴水量',fmt(annualDripLitres(params),0),'L/年'],
+    ['鐘乳石長度',fmt(sim.stalactiteCm,1),'cm'],
+    ['石筍高度',fmt(sim.stalagmiteCm,1),'cm'],
+    ['鐘乳石生長率（目前）',fmt(r.stalactiteMmYr,3),'mm/年'],
+    ['石筍生長率（目前）',fmt(r.stalagmiteMmYr,3),'mm/年'],
+    ['通道直徑',fmt(sim.passageDiameterM,2),'m'],
+    ['洞壁後退速率',fmt(wallRetreatMmYr(params),3),'mm/年'],
+    ['累計沉澱方解石',fmt(sim.depositedMassKg,1),'kg'],
+    ['長到 1 公尺約需',yrs1m===null?'無法達成':fmtYears(yrs1m),''],
+    ['石柱形成',sim.column?fmtYears(sim.columnYear):'尚未','']
+  ];
+  $('stats').innerHTML=items.map(function(it){
+    return '<div class="stat"><div class="k">'+it[0]+'</div><div class="v">'+it[1]+' <span class="u">'+it[2]+'</span></div></div>';
+  }).join('');
+  var v=verdict(params,sim),el=$('verdict');
+  el.textContent=v.text;el.className=v.level;
+  $('clock').textContent='— 經過 '+fmtYears(state.years);
+}
+function ctx2d(id){try{var c=$(id);return c&&c.getContext?c.getContext('2d'):null;}catch(e){return null;}}
+function drawScene(sim){
+  var cv=$('scene'),ctx=ctx2d('scene');if(!ctx)return;
+  var W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  // rock body
+  ctx.fillStyle='#5a4a36';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(0,0,0,0.18)';
+  for(var i=0;i<130;i++){ctx.fillRect((i*173)%W,(i*97)%H,26,3);}
+  // surface soil + vegetation
+  ctx.fillStyle='#4d3b26';ctx.fillRect(0,0,W,44);
+  ctx.fillStyle='#7a9a52';ctx.fillRect(0,36,W,10);
+  ctx.strokeStyle='#7a9a52';ctx.lineWidth=3;
+  for(var t=0;t<7;t++){var tx=50+t*105;
+    ctx.beginPath();ctx.moveTo(tx,38);ctx.lineTo(tx,14);ctx.stroke();
+    ctx.fillStyle='#86a95c';ctx.beginPath();ctx.arc(tx,12,13,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#e9dfc8';ctx.font='13px sans-serif';
+  ctx.fillText('地表：土壤 CO₂ '+params.soilCO2.toLocaleString()+' ppm',12,62);
+  // cave chamber: arch whose size grows with passage diameter
+  var cx=W/2,floorY=H-64;
+  var chamberH=clamp(90+sim.passageDiameterM*52,90,330);
+  var chamberW=clamp(150+sim.passageDiameterM*95,150,640);
+  var ceilY=floorY-chamberH;
+  ctx.fillStyle='#171208';
+  ctx.beginPath();
+  ctx.moveTo(cx-chamberW/2,floorY);
+  ctx.lineTo(cx-chamberW/2,ceilY+chamberH*0.35);
+  ctx.quadraticCurveTo(cx,ceilY-chamberH*0.25,cx+chamberW/2,ceilY+chamberH*0.35);
+  ctx.lineTo(cx+chamberW/2,floorY);
+  ctx.closePath();ctx.fill();
+  // fissure from surface to ceiling (infiltration path)
+  ctx.strokeStyle='rgba(94,200,216,0.65)';ctx.lineWidth=2;ctx.setLineDash([5,5]);
+  ctx.beginPath();ctx.moveTo(cx,46);
+  ctx.lineTo(cx-14,(46+ceilY)/2);ctx.lineTo(cx,ceilY+6);ctx.stroke();ctx.setLineDash([]);
+  // scale: ceiling height maps to chamberH
+  var pxPerM=chamberH/params.ceiling;
+  function stalactite(x,lenCm,rCm,color){
+    var lenPx=Math.min(chamberH,lenCm/100*pxPerM);
+    var rPx=clamp(rCm/100*pxPerM,2,42);
+    ctx.fillStyle=color;ctx.beginPath();
+    ctx.moveTo(x-rPx,ceilY+4);
+    ctx.quadraticCurveTo(x-rPx*0.45,ceilY+lenPx*0.7,x,ceilY+lenPx);
+    ctx.quadraticCurveTo(x+rPx*0.45,ceilY+lenPx*0.7,x+rPx,ceilY+4);
+    ctx.closePath();ctx.fill();
+    return ceilY+lenPx;
+  }
+  function stalagmite(x,hCm,rCm,color){
+    var hPx=Math.min(chamberH,hCm/100*pxPerM);
+    var rPx=clamp(rCm/100*pxPerM,3,58);
+    ctx.fillStyle=color;ctx.beginPath();
+    ctx.moveTo(x-rPx,floorY);
+    ctx.quadraticCurveTo(x-rPx*0.5,floorY-hPx*0.75,x,floorY-hPx);
+    ctx.quadraticCurveTo(x+rPx*0.5,floorY-hPx*0.75,x+rPx,floorY);
+    ctx.closePath();ctx.fill();
+    return floorY-hPx;
+  }
+  // decorative smaller formations
+  stalactite(cx-chamberW*0.32,sim.stalactiteCm*0.55,sim.stalactiteRadiusCm*0.7,'#cdb37f');
+  stalactite(cx+chamberW*0.30,sim.stalactiteCm*0.38,sim.stalactiteRadiusCm*0.6,'#cdb37f');
+  stalagmite(cx-chamberW*0.30,sim.stalagmiteCm*0.6,sim.stalagmiteRadiusCm*0.75,'#cdb37f');
+  stalagmite(cx+chamberW*0.33,sim.stalagmiteCm*0.45,sim.stalagmiteRadiusCm*0.65,'#cdb37f');
+  // main pair
+  var tipY=stalactite(cx,sim.stalactiteCm,sim.stalactiteRadiusCm,'#e6d3a3');
+  var topY=stalagmite(cx,sim.stalagmiteCm,sim.stalagmiteRadiusCm,'#e6d3a3');
+  // falling drip (animated phase)
+  if(params.drip>0&&precipitableMgL(params)>0&&!sim.column){
+    var fall=clamp((state.phase%1),0,1);
+    var dy=tipY+(topY-tipY)*fall*fall;
+    ctx.fillStyle='#5ec8d8';ctx.beginPath();
+    ctx.arc(cx,dy,3.2,0,Math.PI*2);ctx.fill();
+  }
+  // stream on floor
+  if(params.flow>0){
+    ctx.fillStyle='rgba(94,200,216,0.75)';
+    var sw=clamp(params.flow*9,14,chamberW*0.8);
+    ctx.beginPath();ctx.ellipse(cx-chamberW*0.22,floorY-3,sw/2,6,0,0,Math.PI*2);ctx.fill();
+  }
+  // labels
+  ctx.fillStyle='#f3ecdf';ctx.font='13px sans-serif';
+  ctx.fillText('鐘乳石 '+sim.stalactiteCm.toFixed(0)+' cm',cx+18,Math.max(ceilY+18,tipY-6));
+  ctx.fillText('石筍 '+sim.stalagmiteCm.toFixed(0)+' cm',cx+18,Math.min(floorY-8,topY+16));
+  if(sim.column)ctx.fillText('石柱已形成',cx+18,(ceilY+floorY)/2);
+  ctx.fillText('洞穴 CO₂ '+params.caveCO2.toLocaleString()+' ppm',cx-chamberW/2+8,ceilY+20);
+  ctx.fillText('通道直徑約 '+sim.passageDiameterM.toFixed(2)+' m',12,H-18);
+  ctx.fillText('洞高 '+params.ceiling.toFixed(1)+' m（圖示比例近似）',W-196,H-18);
+}
+function drawChart(){
+  var cv=$('chart'),ctx=ctx2d('chart');if(!ctx)return;
+  var W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  var x0=66,x1=W-26,y0=28,y1=H-40;
+  var logMax=Math.log10(MAX_YEARS);
+  function X(years){return x0+(x1-x0)*(years<=0?0:Math.log10(Math.max(1,years))/logMax);}
+  // sample curves; y scale from final values
+  var samples=[],i,years;
+  for(i=0;i<=40;i++){years=Math.pow(10,logMax*i/40);samples.push({years:years,sim:simulate(params,years)});}
+  var end=samples[samples.length-1].sim;
+  var maxCm=Math.max(50,end.stalactiteCm,end.stalagmiteCm);
+  function Ycm(cm){return y1-(y1-y0)*clamp(cm/maxCm,0,1);}
+  var maxD=Math.max(1,end.passageDiameterM);
+  function Yd(d){return y1-(y1-y0)*clamp(d/maxD,0,1);}
+  ctx.font='12px sans-serif';
+  ctx.strokeStyle='#4a3d2b';ctx.strokeRect(x0,y0,x1-x0,y1-y0);
+  ctx.fillStyle='#c2b299';
+  [1,10,100,1000,10000,100000].forEach(function(y){
+    ctx.fillText(y>=10000?(y/10000)+'萬年':y+'年',X(y)-14,y1+18);
+    ctx.strokeStyle='rgba(74,61,43,0.5)';
+    ctx.beginPath();ctx.moveTo(X(y),y0);ctx.lineTo(X(y),y1);ctx.stroke();
+  });
+  ctx.fillText(maxCm.toFixed(0)+' cm',x0-52,y0+4);
+  ctx.fillText('0',x0-16,y1+4);
+  function line(get,Y,color,width){
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();
+    samples.forEach(function(s,idx){var px=X(s.years),py=Y(get(s.sim));
+      if(idx===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});
+    ctx.stroke();ctx.lineWidth=1;
+  }
+  line(function(s){return s.stalactiteCm;},Ycm,'#e8b34b',2.5);
+  line(function(s){return s.stalagmiteCm;},Ycm,'#7fd68a',2.5);
+  line(function(s){return s.passageDiameterM;},Yd,'#5ec8d8',2);
+  // current time marker
+  ctx.strokeStyle='#f3ecdf';ctx.setLineDash([5,4]);
+  ctx.beginPath();ctx.moveTo(X(state.years),y0);ctx.lineTo(X(state.years),y1);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#e8b34b';ctx.fillText('— 鐘乳石長度 (cm)',x0+10,y0+16);
+  ctx.fillStyle='#7fd68a';ctx.fillText('— 石筍高度 (cm)',x0+150,y0+16);
+  ctx.fillStyle='#5ec8d8';ctx.fillText('— 通道直徑（右側尺度，最大 '+maxD.toFixed(1)+' m）',x0+280,y0+16);
+}
+function render(){
+  var sim=simulate(params,state.years);
+  renderStats(sim);drawScene(sim);drawChart();
+  return sim;
+}
+
+FIELDS.forEach(function(f){
+  $(f[0]).addEventListener('input',function(e){params[f[0]]=parseFloat(e.target.value);syncLabels();render();});
+});
+$('yearsLog').addEventListener('input',function(e){
+  var v=parseFloat(e.target.value);
+  state.years=v<=0?0:Math.pow(10,v);
+  syncLabels();render();
+});
+$('playBtn').addEventListener('click',function(){
+  state.playing=!state.playing;
+  this.textContent=state.playing?'⏸ 暫停':'▶ 播放時間';
+});
+$('resetBtn').addEventListener('click',function(){
+  state.playing=false;$('playBtn').textContent='▶ 播放時間';setYears(0);
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'),function(btn){
+  btn.addEventListener('click',function(){setParams(PRESETS[btn.getAttribute('data-preset')]);});
+});
+
+var lastTs=null;
+function loop(ts){
+  if(lastTs!==null){
+    var dt=Math.min(0.05,(ts-lastTs)/1000);
+    state.phase+=dt*(0.25+params.drip*0.06);
+    if(state.playing){
+      // advance ~0.35 decades per second
+      var ly=state.years>0?Math.log10(state.years):0;
+      ly+=dt*0.35;
+      if(ly>=Math.log10(MAX_YEARS)){ly=Math.log10(MAX_YEARS);state.playing=false;$('playBtn').textContent='▶ 播放時間';}
+      state.years=Math.pow(10,ly);
+      syncInputs();render();
+    }else if(params.drip>0){
+      drawScene(simulate(params,state.years)); // drip animation only
+    }
+  }
+  lastTs=ts;
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop);
+}
+syncInputs();render();
+if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop);
+
+window.__app={
+  params:params,state:state,presets:PRESETS,
+  setParams:setParams,setYears:setYears,render:render,
+  equilibriumCa:equilibriumCa,tempFactor:tempFactor,dripCa:dripCa,caveEqCa:caveEqCa,
+  precipitableMgL:precipitableMgL,saturationIndex:saturationIndex,
+  annualDripLitres:annualDripLitres,depositedCm3PerYear:depositedCm3PerYear,
+  growthRates:growthRates,wallRetreatMmYr:wallRetreatMmYr,passageRadiusM:passageRadiusM,
+  simulate:simulate,yearsForStalactite:yearsForStalactite,verdict:verdict,
+  stalactiteRadiusCm:stalactiteRadiusCm,stalagmiteRadiusCm:stalagmiteRadiusCm,
+  fmtYears:fmtYears,MAX_YEARS:MAX_YEARS
+};
+})();
+</script>
+</body>
+</html>
